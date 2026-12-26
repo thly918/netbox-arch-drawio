@@ -20,13 +20,17 @@
 
 ## 安装方式
 
-1. 通过 PyPI（或离线 `.whl` 包）安装：
+1. 安装插件包（支持直接从 GitHub Release Wheel 安装，零第三方依赖）：
 
 ```bash
-pip install netbox-arch-drawio
+# 方式 A：直接安装 GitHub Release 构建好的 Wheel 包（推荐，无需编译环境）
+pip install https://github.com/thly918/netbox-arch-drawio/releases/download/v1.0.0/netbox_arch_drawio-1.0.0-py3-none-any.whl
+
+# 方式 B：从 GitHub 仓库源码安装
+pip install git+https://github.com/thly918/netbox-arch-drawio.git@v1.0.0
 ```
 
-（如果在 `netbox-docker` 中使用，可将 `netbox-arch-drawio` 加入 `plugin_requirements.txt` 并重新构建镜像。）
+（如果在 `netbox-docker` 中使用，直接将上述 `.whl` 下载链接写入 `plugin_requirements.txt` 并重新构建镜像即可。）
 
 2. 在 NetBox 配置文件 `configuration/plugins.py` 中启用插件：
 
