@@ -1,0 +1,22 @@
+# Secrets & local environment
+.env
+.env.*
+.cli.env
+*.pem
+*.key
+
+# Build & packaging artifacts
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+
+# Local generated diagrams & host-only Draw.io viewer bundle
+output/
+netbox_arch_drawio/assets/viewer-static.min.js
+
+# OS & editor files
+.DS_Store
+.vscode/
+.idea/
