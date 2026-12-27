@@ -3,14 +3,14 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "netbox-arch-drawio"
-version = "1.0.0"
-description = "Automated Draw.io network architecture diagram, native rack SVG, and vector A3 PDF generator plugin for NetBox 4.7+"
+name = "netbox-drawio"
+version = "1.1.0"
+description = "Automated bilingual (ZH/EN) Draw.io network architecture diagram, native rack SVG, and vector A3 PDF generator for NetBox 4.7+"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 authors = [
-    { name = "netbox-arch-drawio contributors" },
+    { name = "netbox-drawio contributors" },
 ]
 keywords = [
     "netbox",
@@ -20,6 +20,7 @@ keywords = [
     "network-architecture",
     "topology",
     "rack-elevation",
+    "bilingual",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -27,6 +28,9 @@ classifiers = [
     "Intended Audience :: System Administrators",
     "Intended Audience :: Telecommunications Industry",
     "License :: OSI Approved :: Apache Software License",
+    "Natural Language :: English",
+    "Natural Language :: Chinese (Simplified)",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -36,24 +40,24 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/thly918/netbox-arch-drawio"
-Repository = "https://github.com/thly918/netbox-arch-drawio"
-Issues = "https://github.com/thly918/netbox-arch-drawio/issues"
+Homepage = "https://github.com/thly918/netbox-drawio"
+Repository = "https://github.com/thly918/netbox-drawio"
+Issues = "https://github.com/thly918/netbox-drawio/issues"
 
 [project.scripts]
-netbox-drawio = "netbox_arch_drawio.cli:main"
+netbox-drawio = "netbox_drawio.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["netbox_arch_drawio*"]
+include = ["netbox_drawio*"]
 
 [tool.setuptools.package-data]
-netbox_arch_drawio = [
-    "assets/网络设备图标库.drawio",
-    "templates/netbox_arch_drawio/*.html",
+netbox_drawio = [
+    "assets/network_icons.drawio",
+    "templates/netbox_drawio/*.html",
 ]
 
 [tool.setuptools.exclude-package-data]
-netbox_arch_drawio = [
+netbox_drawio = [
     "assets/viewer-static.min.js",
 ]

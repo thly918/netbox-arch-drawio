@@ -16,9 +16,9 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-from netbox_arch_drawio.collector_api import NetBoxAPIClient, collect_from_api
-from netbox_arch_drawio.generator import generate_drawio
-from netbox_arch_drawio.models_data import (
+from netbox_drawio.collector_api import NetBoxAPIClient, collect_from_api
+from netbox_drawio.generator import generate_drawio
+from netbox_drawio.models_data import (
     CableLink,
     DeviceNode,
     DiagramOptions,
@@ -28,10 +28,10 @@ from netbox_arch_drawio.models_data import (
     SiteMeta,
     TopologyModel,
 )
-from netbox_arch_drawio.renderers.layout_engine import audit_drawio_layout
+from netbox_drawio.renderers.layout_engine import audit_drawio_layout
 
-OUTPUT_DIR = Path(os.environ.get("DRAWIO_OUTPUT_DIR", "/opt/netbox-drawio/output"))
-VERIFY_DIR = Path(os.environ.get("DRAWIO_VERIFY_DIR", "/tmp/arch_drawio_verify"))
+OUTPUT_DIR = Path(os.environ.get("DRAWIO_OUTPUT_DIR", str(Path(__file__).resolve().parent.parent / "output")))
+VERIFY_DIR = Path(os.environ.get("DRAWIO_VERIFY_DIR", str(Path(tempfile.gettempdir()) / "netbox_drawio_verify")))
 
 
 def build_synthetic_flat_topology() -> TopologyModel:
@@ -464,56 +464,62 @@ def test_synthetic_matrix() -> None:
         ("synthetic-flat", build_synthetic_flat_topology(), False),
         ("synthetic-dense", build_synthetic_dense_topology(), True),
     ]:
-        for rm in ("straight", "orthogonal"):
-            for cs in ("rounded", "sharp"):
-                for dense_lbl in (False, True):
-                    tag = f"{rm}+{cs}+{'dense' if dense_lbl else 'default'}"
-                    syn_opts = DiagramOptions(
-                        diagrams=["logical", "physical", "security", "rack"] if syn_model.racks else ["logical", "physical", "security"],
-                        routing_mode=rm,
-                        corner_style=cs,
-                        show_ip=dense_lbl,
-                        show_bandwidth=dense_lbl,
-                        show_protocol=True,
-                    )
-                    syn_res = generate_drawio(syn_model, syn_opts)
-                    assert syn_res.appendix_markdown.strip(), f"{name}: empty appendix_markdown"
-                    syn_probs = audit_drawio_layout(syn_res.drawio_xml)
-                    print(f"[AUDIT] {name} [{tag}]: {len(syn_probs)} problems")
-                    for p in syn_probs[:12]:
-                        print(f"   [{p.page}] {p.kind}: {p.message}")
-                    _check_corner_styles(syn_res.drawio_xml, cs, f"{name} [{tag}]", failures)
-                    rendered_planes = _rendered_logical_planes(syn_res.drawio_xml)
-                    legend_planes = _legend_logical_planes(syn_res.drawio_xml)
-                    assert not (rendered_planes - legend_planes), (
-                        f"{name} [{tag}] missing legend planes: {rendered_planes - legend_planes}"
-                    )
-                    if not dense_lbl and cs == "rounded":
-                        _assert_firewall_outer_box_collapse(syn_res.drawio_xml, syn_model, name)
-                    if is_dense:
-                        sroot = ET.fromstring(syn_res.drawio_xml)
-                        log_diag = sroot.find("./diagram[@id='logical-network']")
-                        assert log_diag is not None, "Missing logical diagram in synthetic test"
-                        term_edges = [
-                            c for c in log_diag.findall(".//mxCell[@edge='1']")
-                            if c.attrib.get("parent") == "1" and any(
-                                (c.attrib.get("source") == f"dev_{tid}" or c.attrib.get("target") == f"dev_{tid}")
-                                for tid in range(100, 118)
-                            )
-                        ]
-                        assert len(term_edges) == 0, (
-                            f"Expected outer-box collapse on dense terminal zones, got {len(term_edges)} terminal edges!"
+        for lang in ("zh", "en"):
+            for rm in ("straight", "orthogonal"):
+                for cs in ("rounded", "sharp"):
+                    for dense_lbl in (False, True):
+                        tag = f"{lang}+{rm}+{cs}+{'dense' if dense_lbl else 'default'}"
+                        syn_opts = DiagramOptions(
+                            diagrams=["logical", "physical", "security", "rack"] if syn_model.racks else ["logical", "physical", "security"],
+                            routing_mode=rm,
+                            corner_style=cs,
+                            show_ip=dense_lbl,
+                            show_bandwidth=dense_lbl,
+                            show_protocol=True,
+                            language=lang,
                         )
-                    if rm == "orthogonal":
-                        for did, skip_srv in [("logical-network", False), ("security-architecture", False), ("physical-network", True)]:
-                            diags = _find_diagonal_edges(syn_res.drawio_xml, did, skip_server_edges=skip_srv)
-                            if diags:
-                                failures.append(f"{name} [{tag}] {did}: {len(diags)} diagonal edges: {diags[:5]}")
-                                print(f"[FAIL] {name} [{tag}] {did}: {len(diags)} diagonal edges: {diags[:8]}")
-                            else:
-                                print(f"[CHECK] {name} [{tag}] {did}: 0 diagonal edges PASS")
-                    if syn_probs:
-                        failures.append(f"{name} [{tag}]: {len(syn_probs)} problems")
+                        syn_res = generate_drawio(syn_model, syn_opts)
+                        assert syn_res.appendix_markdown.strip(), f"{name} [{tag}]: empty appendix_markdown"
+                        if lang == "en":
+                            assert "Network_Architecture" in syn_res.filename, f"Expected EN filename, got {syn_res.filename}"
+                        else:
+                            assert "网络架构图" in syn_res.filename, f"Expected ZH filename, got {syn_res.filename}"
+                        syn_probs = audit_drawio_layout(syn_res.drawio_xml)
+                        print(f"[AUDIT] {name} [{tag}]: {len(syn_probs)} problems")
+                        for p in syn_probs[:12]:
+                            print(f"   [{p.page}] {p.kind}: {p.message}")
+                        _check_corner_styles(syn_res.drawio_xml, cs, f"{name} [{tag}]", failures)
+                        rendered_planes = _rendered_logical_planes(syn_res.drawio_xml)
+                        legend_planes = _legend_logical_planes(syn_res.drawio_xml)
+                        assert not (rendered_planes - legend_planes), (
+                            f"{name} [{tag}] missing legend planes: {rendered_planes - legend_planes}"
+                        )
+                        if not dense_lbl and cs == "rounded":
+                            _assert_firewall_outer_box_collapse(syn_res.drawio_xml, syn_model, f"{name}[{tag}]")
+                        if is_dense:
+                            sroot = ET.fromstring(syn_res.drawio_xml)
+                            log_diag = sroot.find("./diagram[@id='logical-network']")
+                            assert log_diag is not None, "Missing logical diagram in synthetic test"
+                            term_edges = [
+                                c for c in log_diag.findall(".//mxCell[@edge='1']")
+                                if c.attrib.get("parent") == "1" and any(
+                                    (c.attrib.get("source") == f"dev_{tid}" or c.attrib.get("target") == f"dev_{tid}")
+                                    for tid in range(100, 118)
+                                )
+                            ]
+                            assert len(term_edges) == 0, (
+                                f"Expected outer-box collapse on dense terminal zones, got {len(term_edges)} terminal edges!"
+                            )
+                        if rm == "orthogonal":
+                            for did, skip_srv in [("logical-network", False), ("security-architecture", False), ("physical-network", True)]:
+                                diags = _find_diagonal_edges(syn_res.drawio_xml, did, skip_server_edges=skip_srv)
+                                if diags:
+                                    failures.append(f"{name} [{tag}] {did}: {len(diags)} diagonal edges: {diags[:5]}")
+                                    print(f"[FAIL] {name} [{tag}] {did}: {len(diags)} diagonal edges: {diags[:8]}")
+                                else:
+                                    print(f"[CHECK] {name} [{tag}] {did}: 0 diagonal edges PASS")
+                        if syn_probs:
+                            failures.append(f"{name} [{tag}]: {len(syn_probs)} problems")
 
     if failures:
         raise AssertionError("Synthetic layout audit failed:\n  " + "\n  ".join(failures))
@@ -525,7 +531,8 @@ def test_live_layout_audits() -> None:
     failures: list[str] = []
 
     mode_matrix = [
-        (rm, cs, dense)
+        (lang, rm, cs, dense)
+        for lang in ("zh", "en")
         for rm in ("straight", "orthogonal")
         for cs in ("rounded", "sharp")
         for dense in (False, True)
@@ -554,14 +561,15 @@ def test_live_layout_audits() -> None:
         prefixes_by_site[slug] = set(pfxs)
         print(f"[CHECK] {slug} CLI prefixes ({len(pfxs)}): {pfxs} PASS")
 
-        for rm, cs, dense in mode_matrix:
-            mode = f"{rm}+{cs}+{'dense' if dense else 'default'}"
+        for lang, rm, cs, dense in mode_matrix:
+            mode = f"{lang}+{rm}+{cs}+{'dense' if dense else 'default'}"
             opts = DiagramOptions(
                 routing_mode=rm,
                 corner_style=cs,
                 show_ip=dense,
                 show_bandwidth=dense,
                 show_protocol=True,
+                language=lang,
             )
             res = generate_drawio(model, opts)
             probs = audit_drawio_layout(res.drawio_xml)
@@ -624,7 +632,7 @@ def test_live_layout_audits() -> None:
 def test_pdf_fill_ratios() -> None:
     VERIFY_DIR.mkdir(parents=True, exist_ok=True)
     pdfs: list[tuple[str, Path]] = []
-    for idx, p in enumerate(sorted(OUTPUT_DIR.glob("*_网络架构图_V1.0.pdf")), 1):
+    for idx, p in enumerate(sorted(list(OUTPUT_DIR.glob("*_网络架构图_V1.0.pdf")) + list(OUTPUT_DIR.glob("*_Network_Architecture_V1.0.pdf"))), 1):
         pdfs.append((f"cli_site{idx}", p))
     for pat in ("web_*.pdf", "dense_*.pdf", "ortho_*.pdf", "ortho_dense_*.pdf"):
         for p in sorted(VERIFY_DIR.glob(pat)):
@@ -645,6 +653,13 @@ def test_pdf_fill_ratios() -> None:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     default_mode = "all" if os.environ.get("NETBOX_TOKEN") else "synthetic"
     mode = sys.argv[1] if len(sys.argv) > 1 else default_mode
     if mode in ("synthetic", "all", "layout"):

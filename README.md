@@ -1,115 +1,137 @@
-# netbox-arch-drawio
+# netbox-drawio
 
-基于 **NetBox 4.7+** 拓扑数据的自动化网络架构图生成插件。零新增第三方 Python 依赖（纯标准库实现），支持 NetBox Web 插件界面与独立 CLI 双模式输出。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-## 功能特性
+Automated bilingual (**English / Simplified Chinese**) Draw.io network architecture diagram, native rack SVG, and vector A3 PDF generator plugin for **NetBox 4.7+**.
 
-- **逻辑网络架构图**：自动识别二层扁平 / 三层分层架构，支持简洁直连（`straight`）与全图 90° 正交（`orthogonal`）双走线模式、轻圆角（`rounded`）与直角（`sharp`）拐角切换。
-- **物理网络架构图**：多平面分色、拓扑自适应布局、动态服务器端口定位、LACP/Bond 聚合椭圆与编号块标注。
-- **安全架构图**：纯数据驱动安全域边界、真实线缆链路与审计流向展示。
-- **机柜立面图**：合并 `.drawio` 附机柜页，同时支持调用 NetBox 原生机柜立面 SVG 导出及 A3 横向矢量 PDF 归档。
-- **主动避障与自检布局引擎**：内置面向节点、标签与分区边框的正向避障布线与 XML 几何自检器，消除贴边线、平行线粘连与标签重叠。
-- **动态自闭环图例与图签**：按当前页面实际渲染元素自动生成图例，支持版本号、编制/审核信息与修改记录。
-- **拓扑自动审查与配套附表**：输出连通性、冗余、带宽标注、机柜 U 位间距等检查结果及 Markdown 配套附表。
+- **Zero third-party Python dependencies** (`dependencies = []`, pure standard library)
+- **Cross-platform** (Linux / macOS / Windows)
+- **Dual mode**: NetBox Web plugin UI (`/plugins/drawio/`) + standalone CLI (`netbox-drawio`)
 
-## 版本兼容
+## Features
 
-| NetBox 版本 | 插件版本 | Python 版本 | 第三方依赖 |
-| --- | --- | --- | --- |
-| 4.7.x | 1.0.x | >= 3.10 | 无（纯 Python 标准库） |
+- **Logical Network Architecture**: Auto-detects 2-tier flat vs. 3-tier tiered layouts; supports `straight` and full 90° `orthogonal` routing, `rounded` and `sharp` corners.
+- **Physical Network Architecture**: Multi-plane color coding, topology-adaptive layout, dynamic server port orientation, LACP/Bond ellipses, and numbered XGE badges.
+- **Security Architecture**: Data-driven security domains, authentic cable links, TAP/mirror and audit flows.
+- **Rack Elevations**: Included as a Draw.io page plus native NetBox rack elevation SVG export and A3 landscape vector PDF archive.
+- **Obstacle-Avoiding Router & XML Auditor**: Proactive node/label/border avoidance, parallel track spreading, and automated geometry audit.
+- **Dynamic Legends & Title Block**: Per-page self-contained legends with version, author, reviewer, and revision notes.
+- **Topology Compliance & Appendix**: Automated checks for boundary HA, core redundancy, connectivity, bandwidth labels, and rack U spacing, plus Markdown inventory tables.
+- **Bilingual UI & Output (`zh` / `en`)**: Instant language switcher in the Web UI and `--lang {zh,en}` in the CLI.
 
-## 安装方式
+## Compatibility
 
-1. 安装插件包（支持直接从 GitHub Release Wheel 安装，零第三方依赖）：
+See [COMPATIBILITY.md](COMPATIBILITY.md) for the full matrix:
+
+| OS / Platform | NetBox | Plugin | Python | Dependencies |
+| --- | --- | --- | --- | --- |
+| Linux / macOS / Windows | 4.7.x | 1.1.x | 3.10 – 3.12 | None (stdlib only) |
+
+## Installation
+
+### Option A: Wheel from GitHub Releases (recommended)
 
 ```bash
-# 方式 A：直接安装 GitHub Release 构建好的 Wheel 包（推荐，无需编译环境）
-pip install https://github.com/thly918/netbox-arch-drawio/releases/download/v1.0.0/netbox_arch_drawio-1.0.0-py3-none-any.whl
-
-# 方式 B：从 GitHub 仓库源码安装
-pip install git+https://github.com/thly918/netbox-arch-drawio.git@v1.0.0
+pip install https://github.com/thly918/netbox-drawio/releases/download/v1.1.0/netbox_drawio-1.1.0-py3-none-any.whl
 ```
 
-（如果在 `netbox-docker` 中使用，直接将上述 `.whl` 下载链接写入 `plugin_requirements.txt` 并重新构建镜像即可。）
+### Option B: From source
 
-2. 在 NetBox 配置文件 `configuration/plugins.py` 中启用插件：
+```bash
+pip install git+https://github.com/thly918/netbox-drawio.git@v1.1.0
+```
+
+For `netbox-docker`, add the wheel URL above to `plugin_requirements.txt` and rebuild the image.
+
+### Enable in NetBox
+
+1. Add to `configuration/plugins.py`:
 
 ```python
 PLUGINS = [
-    "netbox_arch_drawio",
+    "netbox_drawio",
 ]
 
 PLUGINS_CONFIG = {
-    "netbox_arch_drawio": {},
+    "netbox_drawio": {},
 }
 ```
 
-3. 初始化插件所需的通用自定义字段与选项集（幂等操作，不修改 NetBox 核心表结构，不写入任何示例业务数据）：
+2. Initialize the generic custom field schema (idempotent; keeps existing `arch_*` custom field names intact for seamless upgrades):
 
 ```bash
-python manage.py init_arch_drawio_fields
+python manage.py init_drawio_fields
 ```
 
-该命令会自动创建或对齐 6 个 `CustomFieldChoiceSet`（`架构_网络层级`、`架构_安全域分区`、`架构_标准图标`、`架构_设备层级标识`、`架构_链路平面`、`架构_主备标识`）和 16 个 `arch_*` `CustomField`（站点图签属性 5 个、设备/虚拟机属性 5 个、线缆属性 6 个）。
+*(The legacy alias `python manage.py init_arch_drawio_fields` remains supported.)*
 
-4. 收集静态资源并重启 NetBox 服务：
+3. Collect static files and restart NetBox:
 
 ```bash
 python manage.py collectstatic --no-input
 ```
 
-## 使用方法
+## Usage
 
-### Web 界面
+### Web UI
 
-登录 NetBox 后，从左侧导航菜单进入 **网络架构图导出 → 生成 Draw.io 架构图**（路径：`/plugins/arch-drawio/`）：
+Open **NetBox Draw.io → Generate Architecture Diagrams** (`/plugins/drawio/`):
 
-- 支持按单个站点或全部站点生成并预览审查报告与配套附表；
-- 支持单图独立下载（逻辑 / 物理 / 安全 `.drawio`、原生机柜立面 `.svg`）；
-- 支持多页合并导出 `.drawio`、配套附表 `.md` 及可选 A3 矢量 `.pdf`。
+- Switch between **中文** and **English** at the top-right (or via `?lang=zh` / `?lang=en`; auto-detected from `LANGUAGE_CODE` / `Accept-Language`).
+- Download individual Logical / Physical / Security `.drawio` files or native rack `.svg` files.
+- Export combined multi-page `.drawio`, Markdown appendix `.md`, or optional A3 landscape vector `.pdf`.
 
-### CLI 命令行
+### Standalone CLI
 
-配置环境变量 `NETBOX_URL` 与 `NETBOX_TOKEN` 后，直接调用 `netbox-drawio`：
-
-```bash
-# 导出指定站点的合并架构图、单图、原生机柜 SVG、PDF 与配套附表
-netbox-drawio --site <site-slug> --split --with-rack-svg --pdf --with-appendix --out-dir ./output
-
-# 切换全图 90° 正交走线与直角折线
-netbox-drawio --site <site-slug> --routing orthogonal --corner-style sharp --out-dir ./output
-
-# 仅执行拓扑与几何审查（不写文件）
-netbox-drawio --site <site-slug> --check-only
-
-# 查看全部参数
-netbox-drawio --help
-```
-
-## 可选：内部 PDF 渲染服务
-
-如需在 Web 页面点击「导出 PDF 归档版 (.pdf)」，可在宿主机或内部受控网络运行无第三方依赖的 `pdf_service`（需安装 Chromium/Chrome 并在 `netbox_arch_drawio/assets/` 下放置 Draw.io `viewer-static.min.js`）：
-
-- 环境变量：
-  - `ARCH_PDF_PORT`：监听端口（默认 `18089`）
-  - `ARCH_PDF_BIND_HOSTS`：绑定地址列表（默认仅 `127.0.0.1` 与本地容器网桥地址，拒绝绑定公网通配地址）
-  - `ARCH_PDF_SERVICE_URL`：NetBox 容器访问渲染服务的 URL（默认 `http://host.docker.internal:18089/render-pdf`）
-- 启动命令：
+Set `NETBOX_URL` and `NETBOX_TOKEN`, then run `netbox-drawio`:
 
 ```bash
-python3 -m netbox_arch_drawio.pdf_service
+# English output with split diagrams, native rack SVG, PDF, and appendix
+netbox-drawio --lang en --site <site-slug> --split --with-rack-svg --pdf --with-appendix --out-dir ./output
+
+# Chinese output with orthogonal routing and sharp 90° corners
+netbox-drawio --lang zh --site <site-slug> --routing orthogonal --corner-style sharp --out-dir ./output
+
+# Compliance & layout audit only (no files written)
+netbox-drawio --lang en --site <site-slug> --check-only
 ```
 
-> 说明：`viewer-static.min.js` 仅用于宿主机本地无头浏览器矢量 PDF 渲染，不随 PyPI `.whl` / `.tar.gz` 分发包打包。
+On Windows PowerShell:
 
-## 开发与测试
+```powershell
+$env:NETBOX_URL = "http://localhost:8000"
+$env:NETBOX_TOKEN = "<your-token>"
+netbox-drawio --lang en --site <site-slug> --check-only
+```
 
-运行离线合成拓扑矩阵测试与 XML 几何审查（无需启动 NetBox 实例）：
+Environment variable `NETBOX_DRAWIO_LANG` sets the default CLI language (`zh` or `en`).
+
+## Optional Vector PDF Render Service
+
+To enable PDF export from the Web UI, run the stdlib-only `pdf_service` on a host with Chromium, Google Chrome, or Microsoft Edge and a local copy of Draw.io's `viewer-static.min.js` placed at `netbox_drawio/assets/viewer-static.min.js`:
+
+```bash
+python3 -m netbox_drawio.pdf_service
+```
+
+Environment variables:
+
+- `NETBOX_DRAWIO_PDF_PORT` (fallback `ARCH_PDF_PORT`): listening port (default `18089`).
+- `NETBOX_DRAWIO_PDF_BIND_HOSTS` (fallback `ARCH_PDF_BIND_HOSTS`): comma-separated loopback/bridge IPs. Defaults to `127.0.0.1` (plus `172.17.0.1` on Linux when locally bindable). Wildcard addresses (`0.0.0.0`, `::`, `*`) are refused.
+- `NETBOX_DRAWIO_PDF_SERVICE_URL` (fallback `ARCH_PDF_SERVICE_URL`): URL used by NetBox containers (default `http://host.docker.internal:18089/render-pdf`).
+- `NETBOX_DRAWIO_CHROMIUM` (fallback `ARCH_PDF_CHROMIUM`): explicit browser executable path.
+- `NETBOX_DRAWIO_VIEWER_JS`: explicit path to `viewer-static.min.js`.
+
+> `viewer-static.min.js` is host-only and never bundled inside `.whl` or `.tar.gz` distributions.
+
+## Testing
+
+Run the offline cross-platform synthetic layout audit matrix (both `zh` and `en`, no NetBox instance required):
 
 ```bash
 PYTHONPATH=. python3 tests/test_layout_and_export.py synthetic
 ```
 
-## 开源协议
+## License
 
-本项目采用 [Apache License 2.0](LICENSE) 开源协议。
+[Apache License 2.0](LICENSE)

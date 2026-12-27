@@ -14,7 +14,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run synthetic layout audit
+      - name: Run synthetic layout audit (ZH + EN)
+        env:
+          PYTHONUTF8: '1'
         run: PYTHONPATH=. python3 tests/test_layout_and_export.py synthetic
       - name: Build sdist and wheel
         run: |
@@ -31,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/netbox-arch-drawio
+      url: https://pypi.org/p/netbox-drawio
     permissions:
       id-token: write
     steps:

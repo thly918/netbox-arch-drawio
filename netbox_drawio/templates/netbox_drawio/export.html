@@ -1,0 +1,269 @@
+{% extends 'base/layout.html' %}
+{% load static %}
+
+{% block title %}{{ ui.ui_page_title }}{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">
+          <i class="mdi mdi-vector-polyline me-1"></i>
+          {{ ui.ui_card_config }}
+        </h5>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Language">
+          <a href="?lang=zh&site={{ site_query_val|default:'all' }}" class="btn {% if lang == 'zh' %}btn-primary{% else %}btn-outline-secondary{% endif %}">中文</a>
+          <a href="?lang=en&site={{ site_query_val|default:'all' }}" class="btn {% if lang == 'en' %}btn-primary{% else %}btn-outline-secondary{% endif %}">English</a>
+        </div>
+      </div>
+      <div class="card-body">
+        {% if pdf_error %}
+        <div class="alert alert-danger">{{ pdf_error }}</div>
+        {% endif %}
+
+        <form method="post" id="arch-export-form">
+          {% csrf_token %}
+          {% if form.errors %}
+          <div class="alert alert-danger">{{ form.errors }}</div>
+          {% endif %}
+
+          <div class="row g-2 mb-3">
+            <div class="col-md-4">
+              <label class="form-label fw-bold" for="id_language">{{ form.language.label }}</label>
+              {{ form.language }}
+            </div>
+            <div class="col-md-8">
+              <label class="form-label fw-bold" for="id_site">{{ form.site.label }}</label>
+              {{ form.site }}
+            </div>
+            {% if model %}
+            <div class="col-12 form-text">
+              {{ ui.ui_site_defaults }} <code>{{ model.site.project_name|default:site_label }}</code>
+              {% if lang == 'en' %} | {% else %}｜{% endif %}{{ ui.ui_site_ver }} <code>{{ model.site.doc_version|default:'V1.0' }}</code>
+              {% if model.site.author %}{% if lang == 'en' %} | {% else %}｜{% endif %}{{ ui.ui_site_author }} <code>{{ model.site.author }}</code>{% endif %}
+              {% if model.site.reviewer %}{% if lang == 'en' %} | {% else %}｜{% endif %}{{ ui.ui_site_reviewer }} <code>{{ model.site.reviewer }}</code>{% endif %}
+            </div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">{{ form.diagrams.label }}</label>
+            <div class="border rounded p-2">
+              {% for val, lbl in diagram_choices %}
+              <div class="form-check my-1">
+                <input type="checkbox" class="form-check-input" name="diagrams" id="id_diag_{{ val }}" value="{{ val }}" {% if val in selected_diagrams %}checked{% endif %}>
+                <label class="form-check-label" for="id_diag_{{ val }}">{{ lbl }}</label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">{{ form.force_logical_tier.label }}</label>
+            {{ form.force_logical_tier }}
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-bold" for="id_routing_mode">{{ form.routing_mode.label }}</label>
+              {{ form.routing_mode }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-bold" for="id_corner_style">{{ form.corner_style.label }}</label>
+              {{ form.corner_style }}
+            </div>
+          </div>
+
+          <hr class="my-3">
+          <div class="mb-2 text-muted small fw-bold">{{ ui.ui_sec_titleblock }}</div>
+          <div class="row g-2 mb-2">
+            <div class="col-md-8">
+              <label class="form-label">{{ form.project_title.label }}</label>
+              {{ form.project_title }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">{{ form.version.label }}</label>
+              {{ form.version }}
+            </div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-md-6">
+              <label class="form-label">{{ form.author.label }}</label>
+              {{ form.author }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">{{ form.reviewer.label }}</label>
+              {{ form.reviewer }}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">{{ form.revision_note.label }}</label>
+            {{ form.revision_note }}
+          </div>
+
+          <div class="mb-3 border rounded p-2">
+            <div class="small text-muted fw-bold mb-1">{{ ui.ui_sec_display }}</div>
+            <div class="row g-1">
+              <div class="col-sm-6">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" name="show_ip" id="id_show_ip" {% if bool_opts.show_ip %}checked{% endif %}>
+                  <label class="form-check-label" for="id_show_ip">{{ form.show_ip.label }}</label>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" name="show_bandwidth" id="id_show_bandwidth" {% if bool_opts.show_bandwidth %}checked{% endif %}>
+                  <label class="form-check-label" for="id_show_bandwidth">{{ form.show_bandwidth.label }}</label>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" name="show_protocol" id="id_show_protocol" {% if bool_opts.show_protocol %}checked{% endif %}>
+                  <label class="form-check-label" for="id_show_protocol">{{ form.show_protocol.label }}</label>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" name="show_ports" id="id_show_ports" {% if bool_opts.show_ports %}checked{% endif %}>
+                  <label class="form-check-label" for="id_show_ports">{{ form.show_ports.label }}</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="small text-muted fw-bold mb-2">{{ ui.ui_sec_quick }}</div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" name="action" value="download_logical" class="btn btn-sm btn-outline-primary">
+                <i class="mdi mdi-sitemap me-1"></i>{{ ui.ui_btn_logical }}
+              </button>
+              <button type="submit" name="action" value="download_physical" class="btn btn-sm btn-outline-primary">
+                <i class="mdi mdi-ethernet me-1"></i>{{ ui.ui_btn_physical }}
+              </button>
+              <button type="submit" name="action" value="download_security" class="btn btn-sm btn-outline-primary">
+                <i class="mdi mdi-shield-lock-outline me-1"></i>{{ ui.ui_btn_security }}
+              </button>
+              <button type="submit" name="action" value="download_rack_svg" class="btn btn-sm btn-outline-success">
+                <i class="mdi mdi-server me-1"></i>{{ ui.ui_btn_rack_svg }}
+              </button>
+              {% if rack_elev_url %}
+              <a href="{{ rack_elev_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                <i class="mdi mdi-open-in-new me-1"></i>{{ ui.ui_btn_netbox_rack }}
+              </a>
+              {% endif %}
+            </div>
+            {% if model and model.racks %}
+            <div class="mt-2 small text-muted">
+              {{ ui.ui_single_rack_svg }}
+              {% for r in model.racks %}
+                <a href="{% url 'plugins:netbox_drawio:rack_svg_single' r.id %}?lang={{ lang }}" class="badge text-bg-light text-decoration-none border me-1">{{ r.name }} ({{ r.u_height }}U)</a>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+
+          <hr class="my-3">
+          <div class="small text-muted fw-bold mb-2">{{ ui.ui_sec_combined }}</div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" name="action" value="download_drawio" class="btn btn-primary">
+              <i class="mdi mdi-download me-1"></i>{{ ui.ui_btn_export_drawio }}
+            </button>
+            <button type="submit" name="action" value="download_pdf" class="btn btn-danger">
+              <i class="mdi mdi-file-pdf-box me-1"></i>{{ ui.ui_btn_export_pdf }}
+            </button>
+            <button type="submit" name="action" value="download_appendix" class="btn btn-outline-info">
+              <i class="mdi mdi-file-document-outline me-1"></i>{{ ui.ui_btn_export_md }}
+            </button>
+            <button type="submit" name="action" value="preview" class="btn btn-outline-secondary">
+              <i class="mdi mdi-refresh me-1"></i>{{ ui.ui_btn_refresh }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if result %}
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">
+          <i class="mdi mdi-clipboard-check-outline me-1"></i>
+          {{ ui.ui_report_title }}{% if lang == 'en' %} ({{ site_label }}){% else %}（{{ site_label }}）{% endif %}
+        </h5>
+        <div>
+          <span class="badge text-bg-secondary">{{ ui.ui_badge_phys }} {{ phys_count }}</span>
+          <span class="badge text-bg-info">{{ ui.ui_badge_vm }} {{ vm_count }}</span>
+          <span class="badge text-bg-primary">{{ ui.ui_badge_cables }} {{ model.cables|length }}</span>
+          <span class="badge text-bg-dark">{{ ui.ui_badge_racks }} {{ model.racks|length }}</span>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th style="width:80px;">{{ ui.ui_col_status }}</th>
+              <th style="width:110px;">{{ ui.ui_col_category }}</th>
+              <th>{{ ui.ui_col_message }}</th>
+              <th style="width:180px;">{{ ui.ui_col_rule }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in result.issues %}
+            <tr>
+              <td>
+                {% if item.severity == 'pass' %}
+                  <span class="badge text-bg-success">{{ ui.ui_sev_pass }}</span>
+                {% elif item.severity == 'warning' %}
+                  <span class="badge text-bg-warning">{{ ui.ui_sev_warning }}</span>
+                {% else %}
+                  <span class="badge text-bg-danger">{{ ui.ui_sev_error }}</span>
+                {% endif %}
+              </td>
+              <td class="fw-bold">{{ item.category }}</td>
+              <td>
+                {{ item.message }}
+                {% if item.details %}
+                  <div class="text-muted small mt-1">{{ ui.ui_details_prefix }}{{ item.details|join:', ' }}</div>
+                {% endif %}
+              </td>
+              <td class="text-muted small">{{ item.rule_ref }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer text-muted small">
+        {{ ui.ui_footer_filename }}<code>{{ result.filename }}</code>{{ ui.ui_footer_pdf_note }}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">
+          <i class="mdi mdi-table me-1"></i>
+          {{ ui.ui_appendix_title }}
+        </h5>
+      </div>
+      <div class="card-body">
+        <pre class="mb-0 p-2 rounded border" style="max-height: 360px; overflow: auto; font-size: 12px;">{{ result.appendix_markdown }}</pre>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+(function () {
+  var siteSel = document.getElementById('id_site');
+  var langSel = document.getElementById('id_language');
+  function reloadPage() {
+    var sv = siteSel ? (siteSel.value || 'all') : 'all';
+    var lv = langSel ? (langSel.value || '{{ lang }}') : '{{ lang }}';
+    window.location.href = '?site=' + encodeURIComponent(sv) + '&lang=' + encodeURIComponent(lv);
+  }
+  if (siteSel) siteSel.addEventListener('change', reloadPage);
+  if (langSel) langSel.addEventListener('change', reloadPage);
+})();
+</script>
+{% endblock %}

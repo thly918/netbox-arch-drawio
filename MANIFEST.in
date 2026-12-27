@@ -1,9 +1,9 @@
-include LICENSE COMPATIBILITY.md README.md pyproject.toml
-recursive-include netbox_arch_drawio *.py *.html *.drawio
+include LICENSE COMPATIBILITY.md README.md README.zh-CN.md pyproject.toml
+recursive-include netbox_drawio *.py *.html *.drawio
 prune tests
 prune output
 prune dist
 prune .github
 global-exclude *.pyc __pycache__ .DS_Store
 exclude .cli.env
-exclude netbox_arch_drawio/assets/viewer-static.min.js
+exclude netbox_drawio/assets/viewer-static.min.js
